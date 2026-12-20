@@ -44,8 +44,8 @@ jar {
 
 // Temporary helper: prints the Minecraft jar so CI can inspect class names.
 tasks.register('printMinecraftJar') {
-    def minecraftFiles = configurations.minecraft.files
+    def classpathFiles = configurations.compileClasspath.files
     doLast {
-        minecraftFiles.each { println "MC_FILE=" + it }
+        classpathFiles.findAll { it.name.endsWith('.jar') }.each { println "MC_FILE=" + it }
     }
 }

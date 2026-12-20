@@ -28,7 +28,7 @@ jobs:
         run: |
           gradle -q printMinecraftJar > mc-files.txt
           cat mc-files.txt
-          MC_JAR=$(grep -m1 '\.jar$' mc-files.txt | sed 's/MC_FILE=//')
+          MC_JAR=$(grep -m1 -i 'minecraft.*\.jar$' mc-files.txt | sed 's/MC_FILE=//')
           echo "Using $MC_JAR"
           echo "--- BlockStateBase randomTick ---"
           javap -cp "$MC_JAR" 'net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase' | grep -i randomTick || echo "randomTick not found on BlockStateBase"

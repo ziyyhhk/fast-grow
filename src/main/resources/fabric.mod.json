@@ -3,7 +3,7 @@
   "id": "fastgrow",
   "version": "${version}",
   "name": "Fast Grow",
-  "description": "Speed up growth in Minecraft.",
+  "description": "Server-side mod that makes crops grow 1.5x faster. Clients do not need it.",
   "authors": [
     "ziyyhhk"
   ],
@@ -12,16 +12,15 @@
     "sources": "https://github.com/ziyyhhk/fast-grow"
   },
   "license": "MIT",
-  "environment": "*",
+  "environment": "server",
   "entrypoints": {
     "main": [
       "com.fastgrow.FastGrow"
     ]
   },
   "depends": {
-    "fabricloader": ">=0.16.0",
-    "fabric-api": "*",
-    "minecraft": "~1.21.1",
-    "java": ">=21"
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.1",
+    "java": ">=25"
   }
 }

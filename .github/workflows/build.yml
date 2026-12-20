@@ -13,16 +13,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java 21
+      - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       - name: Set up Gradle (on the runner only)
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10'
+          gradle-version: '9.9.4'
+
+      - name: Inspect Minecraft 26.1 classes (temporary)
+        run: |
+          gradle -q printMinecraftJar > mc-files.txt
+          cat mc-files.txt
+          MC_JAR=$(grep -m1 '\.jar$' mc-files.txt | sed 's/MC_FILE=//')
+          echo "Using $MC_JAR"
+          echo "--- BlockStateBase randomTick ---"
+          javap -cp "$MC_JAR" 'net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase' | grep -i randomTick || echo "randomTick not found on BlockStateBase"
+          echo "--- block classes ---"
+          for c in CropBlock StemBlock SaplingBlock NetherWartBlock SweetBerryBushBlock CocoaBlock SugarCaneBlock CactusBlock BambooStalkBlock KelpBlock BonemealableBlock; do
+            javap -cp "$MC_JAR" "net.minecraft.world.level.block.$c" > /dev/null 2>&1 && echo "FOUND net.minecraft.world.level.block.$c" || echo "MISSING net.minecraft.world.level.block.$c"
+          done
 
       - name: Build mod jar
         run: gradle build --no-daemon

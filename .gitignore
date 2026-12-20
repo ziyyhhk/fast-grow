@@ -1,0 +1,16 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Local run directory
+run/
+
+# OS
+.DS_Store
+Thumbs.db

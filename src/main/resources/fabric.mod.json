@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "fastgrow",
+  "version": "${version}",
+  "name": "Fast Grow",
+  "description": "Speed up growth in Minecraft.",
+  "authors": [
+    "ziyyhhk"
+  ],
+  "contact": {
+    "homepage": "https://github.com/ziyyhhk/fast-grow",
+    "sources": "https://github.com/ziyyhhk/fast-grow"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.fastgrow.FastGrow"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.1",
+    "java": ">=21"
+  }
+}

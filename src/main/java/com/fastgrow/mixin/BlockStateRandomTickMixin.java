@@ -12,10 +12,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Runs one extra vanilla random tick on growable plants with 50% chance,
- * for 1.5x average growth. Purely server-side: random ticks only happen on
- * the server, and no new blocks/items/packets are added, so vanilla clients
- * can join without installing anything.
+ * Runs extra vanilla random ticks on growable plants, for configurable faster
+ * growth (1.5x by default). Purely server-side: random ticks only happen on the
+ * server, and no new blocks/items/packets are added, so vanilla clients can
+ * join without installing anything.
  */
 @Mixin(BlockBehaviour.BlockStateBase.class)
 public abstract class BlockStateRandomTickMixin {
@@ -30,12 +30,25 @@ public abstract class BlockStateRandomTickMixin {
         }
         // Read the state fresh: the vanilla tick may have changed or removed the block.
         BlockState state = level.getBlockState(pos);
-        if (!FastGrow.isGrowable(state) || random.nextFloat() >= FastGrow.EXTRA_TICK_CHANCE) {
+        if (!FastGrow.isGrowable(state)) {
+            return;
+        }
+        int extraTicks = FastGrow.fullExtraTicks();
+        if (random.nextFloat() < FastGrow.partialExtraTickChance()) {
+            extraTicks++;
+        }
+        if (extraTicks <= 0) {
             return;
         }
         FastGrow.setExtraTick(true);
         try {
-            state.randomTick(level, pos, random);
+            for (int i = 0; i < extraTicks; i++) {
+                BlockState current = level.getBlockState(pos);
+                if (!FastGrow.isGrowable(current)) {
+                    break;
+                }
+                current.randomTick(level, pos, random);
+            }
         } finally {
             FastGrow.setExtraTick(false);
         }

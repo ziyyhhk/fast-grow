@@ -3,7 +3,7 @@
   "id": "fastgrow",
   "version": "${version}",
   "name": "Fast Grow",
-  "description": "Server-side mod that makes crops grow 1.5x faster. Clients do not need it.",
+  "description": "Server-side mod that makes crops grow faster (1.5x by default, configurable). Clients do not need it.",
   "authors": [
     "ziyyhhk"
   ],

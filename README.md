@@ -7,11 +7,22 @@ growable plants grow **1.5x faster**.
 
 ## How it works
 
-- Every growable plant gets one extra vanilla random tick with a 50% chance,
-  for 1.5x average growth: crops, stems, nether wart, cocoa, sweet berries,
-  sugar cane, bamboo, kelp, saplings, mushrooms and cactus.
+- Growable plants get extra vanilla random ticks, for faster growth:
+  crops, stems, nether wart, cocoa, sweet berries, sugar cane, bamboo, kelp,
+  saplings, mushrooms and cactus.
+- Default speed is **1.5x**. Change it in `config/fastgrow.properties` on the
+  server:
+
+  ```properties
+  # how many times faster plants grow: 1.0 = vanilla, 2.0 = twice as fast
+  growth-multiplier=1.5
+  ```
+
+  Restart the server after editing. Values are clamped to 1.0 - 100.0.
 - No new blocks, items or packets. Vanilla clients can join the server without
   installing anything. Only the server needs the mod.
+- The overhead is one extra random tick on growable blocks, so there is no
+  measurable lag even with many farms.
 
 ## Download the jar
 

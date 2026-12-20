@@ -24,24 +24,6 @@ jobs:
         with:
           gradle-version: '9.9.4'
 
-      - name: Inspect 26.1 random tick code (temporary)
-        run: |
-          gradle -q printMinecraftJar > mc-files.txt
-          MC_JAR=$(grep -m1 -i 'minecraft.*\.jar$' mc-files.txt | sed 's/MC_FILE=//')
-          echo "Using $MC_JAR"
-          echo "=== ServerLevel randomTick bytecode ==="
-          javap -p -c -cp "$MC_JAR" net.minecraft.server.level.ServerLevel > sl.txt
-          grep -n -i -B6 -A6 "randomTick" sl.txt | head -n 200 || echo "no randomTick in ServerLevel"
-          echo "=== classes mentioning randomTick ==="
-          TMP=$(mktemp -d)
-          cd "$TMP"
-          unzip -q "$MC_JAR" 'net/minecraft/*'
-          grep -rl "randomTick" --include='*.class' . | sed 's|^\./||; s|\.class$||; s|/|.|g' | sort | head -n 60
-          echo "=== CropBlock ==="
-          javap -p -cp "$MC_JAR" net.minecraft.world.level.block.CropBlock
-          echo "=== BlockStateBase randomTick ==="
-          javap -p -cp "$MC_JAR" 'net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase' | grep -i randomTick || echo "none"
-
       - name: Build mod jar
         run: gradle build --no-daemon
 
@@ -52,18 +34,33 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
 
-      - name: Server smoke test (Fabric 26.1)
+      - name: Server smoke test + growth check (Fabric 26.1)
         run: |
-          mkdir -p smoke/mods
+          mkdir -p smoke/mods smoke/config
           find build/libs -name '*.jar' ! -name '*-sources.jar' -exec cp {} smoke/mods/ \;
+          printf 'growth-multiplier=20\n' > smoke/config/fastgrow.properties
           cd smoke
           echo "eula=true" > eula.txt
+          printf 'level-type=minecraft:flat\nonline-mode=false\nspawn-protection=0\nmax-tick-time=-1\n' > server.properties
           curl -sSL -o fabric-server.jar "https://meta.fabricmc.net/v2/versions/loader/26.1/0.20.1/1.1.2/server/jar"
-          ( sleep 45; echo "stop" ) | timeout 120 java -Xmx2G -jar fabric-server.jar nogui || true
+          (
+            sleep 40
+            echo "gamerule randomTickSpeed 100"
+            echo "forceload add 0 0"
+            echo "setblock 0 99 0 minecraft:farmland[moisture=7]"
+            echo "setblock 1 99 0 minecraft:water"
+            echo "setblock 0 100 0 minecraft:wheat[age=0]"
+            sleep 15
+            echo "data get block 0 100 0 age"
+            sleep 2
+            echo "stop"
+          ) | timeout 150 java -Xmx2G -jar fabric-server.jar nogui || true
           echo "--- server log highlights ---"
-          grep -E "Fast Grow|Mixin|Done \(|ERROR" logs/latest.log || true
+          grep -E "Fast Grow|Mixin|Done \(|ERROR|block data" logs/latest.log || true
           grep -q "Fast Grow initialized" logs/latest.log
           grep -q "Done (" logs/latest.log
+          # Wheat must reach max age (7): proves the extra growth ticks actually run.
+          grep -qE "block data[: ]+7$" logs/latest.log
           if grep -qiE "mixin apply failed|MixinApplyError|MixinTransformerError" logs/latest.log; then
             echo "Mixin failed to apply"
             exit 1

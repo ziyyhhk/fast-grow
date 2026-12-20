@@ -18,7 +18,14 @@ growable plants grow **1.5x faster**.
   growth-multiplier=1.5
   ```
 
-  Restart the server after editing. Values are clamped to 1.0 - 100.0.
+  Changes apply live within a few seconds, no restart needed. Values are
+  clamped to 1.0 - 100.0.
+- Check the server log on startup:
+  - `Fast Grow initialized: growth multiplier ...`
+  - `Fast Grow config: <path>` - edit exactly that file
+  - `Fast Grow is active: extra growth ticks are being applied` - appears once
+    the mod starts granting extra ticks
+  If you don't see the first line, the mod is not installed on that server.
 - No new blocks, items or packets. Vanilla clients can join the server without
   installing anything. Only the server needs the mod.
 - The overhead is one extra random tick on growable blocks, so there is no

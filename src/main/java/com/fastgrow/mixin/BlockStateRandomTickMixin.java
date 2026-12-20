@@ -40,6 +40,7 @@ public abstract class BlockStateRandomTickMixin {
         if (extraTicks <= 0) {
             return;
         }
+        FastGrow.noteExtraGrowthTick();
         FastGrow.setExtraTick(true);
         try {
             for (int i = 0; i < extraTicks; i++) {

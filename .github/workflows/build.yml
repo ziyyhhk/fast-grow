@@ -24,19 +24,6 @@ jobs:
         with:
           gradle-version: '9.9.4'
 
-      - name: Inspect Minecraft 26.1 classes (temporary)
-        run: |
-          gradle -q printMinecraftJar > mc-files.txt
-          cat mc-files.txt
-          MC_JAR=$(grep -m1 -i 'minecraft.*\.jar$' mc-files.txt | sed 's/MC_FILE=//')
-          echo "Using $MC_JAR"
-          echo "--- BlockStateBase randomTick ---"
-          javap -cp "$MC_JAR" 'net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase' | grep -i randomTick || echo "randomTick not found on BlockStateBase"
-          echo "--- block classes ---"
-          for c in CropBlock StemBlock SaplingBlock NetherWartBlock SweetBerryBushBlock CocoaBlock SugarCaneBlock CactusBlock BambooStalkBlock KelpBlock BonemealableBlock; do
-            javap -cp "$MC_JAR" "net.minecraft.world.level.block.$c" > /dev/null 2>&1 && echo "FOUND net.minecraft.world.level.block.$c" || echo "MISSING net.minecraft.world.level.block.$c"
-          done
-
       - name: Build mod jar
         run: gradle build --no-daemon
 
@@ -46,3 +33,20 @@ jobs:
           name: fastgrow-jar
           path: build/libs/*.jar
           if-no-files-found: error
+
+      - name: Server smoke test (Fabric 26.1.2)
+        run: |
+          mkdir -p smoke/mods
+          find build/libs -name '*.jar' ! -name '*-sources.jar' -exec cp {} smoke/mods/ \;
+          cd smoke
+          echo "eula=true" > eula.txt
+          curl -sSL -o fabric-server.jar "https://meta.fabricmc.net/v2/versions/loader/26.1.2/0.20.1/1.1.2/server/jar"
+          timeout 180 java -Xmx2G -jar fabric-server.jar nogui || true
+          echo "--- server log highlights ---"
+          grep -E "Fast Grow|Mixin|Done \(|ERROR" logs/latest.log || true
+          grep -q "Fast Grow initialized" logs/latest.log
+          grep -q "Done (" logs/latest.log
+          if grep -qiE "mixin apply failed|MixinApplyError|MixinTransformerError" logs/latest.log; then
+            echo "Mixin failed to apply"
+            exit 1
+          fi

@@ -41,11 +41,3 @@ jar {
         rename { "${it}_${project.base.archivesName.get()}" }
     }
 }
-
-// Temporary helper: prints the Minecraft jar so CI can inspect class names.
-tasks.register('printMinecraftJar') {
-    def classpathFiles = configurations.compileClasspath.files
-    doLast {
-        classpathFiles.findAll { it.name.endsWith('.jar') }.each { println "MC_FILE=" + it }
-    }
-}

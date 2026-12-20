@@ -24,6 +24,21 @@ jobs:
         with:
           gradle-version: '9.9.4'
 
+      - name: Inspect chunk APIs (temporary)
+        run: |
+          gradle -q printMinecraftJar > mc-files.txt
+          MC_JAR=$(grep -m1 -i 'minecraft.*\.jar$' mc-files.txt | sed 's/MC_FILE=//')
+          echo "=== LevelChunk ==="
+          javap -p -cp "$MC_JAR" net.minecraft.world.level.chunk.LevelChunk | grep -E "getSections|getSectionY|getBlockState|getPos|getMinSection" || true
+          echo "=== LevelChunkSection ==="
+          javap -p -cp "$MC_JAR" net.minecraft.world.level.chunk.LevelChunkSection | grep -E "maybeHas|hasOnlyAir|getStates" || true
+          echo "=== ChunkPos ==="
+          javap -p -cp "$MC_JAR" net.minecraft.world.level.ChunkPos | grep -E "getMinBlock|getMin" || true
+          echo "=== ServerLevel ==="
+          javap -p -cp "$MC_JAR" net.minecraft.server.level.ServerLevel | grep -E "tickChunk" || true
+          echo "=== Level random ==="
+          javap -p -cp "$MC_JAR" net.minecraft.world.level.Level | grep -iE "random" || true
+
       - name: Build mod jar
         run: gradle build --no-daemon
 
@@ -38,21 +53,22 @@ jobs:
         run: |
           mkdir -p smoke/mods smoke/config
           find build/libs -name '*.jar' ! -name '*-sources.jar' -exec cp {} smoke/mods/ \;
-          printf 'growth-multiplier=1.0\n' > smoke/config/fastgrow.properties
+          printf 'growth-multiplier=1.0\nextra-random-ticks=64\n' > smoke/config/fastgrow.properties
           cd smoke
           echo "eula=true" > eula.txt
           printf 'online-mode=false\nspawn-protection=0\nmax-tick-time=-1\n' > server.properties
           curl -sSL -o fabric-server.jar "https://meta.fabricmc.net/v2/versions/loader/26.1/0.20.1/1.1.2/server/jar"
           # Change the config while the server runs: proves live reload works.
-          ( sleep 38; printf 'growth-multiplier=20\n' > config/fastgrow.properties ) &
+          ( sleep 38; printf 'growth-multiplier=20\nextra-random-ticks=64\n' > config/fastgrow.properties ) &
           (
             sleep 30
-            echo "gamerule random_tick_speed 100"
+            # Random ticks OFF: growth can only come from the mod's targeted extra ticks.
+            echo "gamerule random_tick_speed 0"
             echo "forceload add 0 0"
             echo "setblock 0 249 0 minecraft:farmland[moisture=7]"
             echo "setblock 1 249 0 minecraft:water"
             echo "setblock 0 250 0 minecraft:wheat[age=0]"
-            sleep 20
+            sleep 30
             echo "execute if block 0 250 0 minecraft:wheat[age=7] run say GROWTH_CHECK_PASSED"
             sleep 2
             echo "stop"
@@ -63,8 +79,8 @@ jobs:
           grep -q "Fast Grow initialized" logs/latest.log
           grep -q "Fast Grow config reloaded" logs/latest.log
           grep -q "Done (" logs/latest.log
-          # Wheat must reach max age (7) after the live config change:
-          # proves the extra growth ticks actually run.
+          # Wheat must reach max age (7) with vanilla random ticks disabled:
+          # proves the targeted extra growth ticks actually run.
           grep -q "GROWTH_CHECK_PASSED" logs/latest.log
           if grep -qiE "mixin apply failed|MixinApplyError|MixinTransformerError" logs/latest.log; then
             echo "Mixin failed to apply"

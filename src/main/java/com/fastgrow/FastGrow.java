@@ -4,6 +4,11 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.CactusBlock;
+import net.minecraft.world.level.block.CocoaBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.StemBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,9 +26,14 @@ public class FastGrow implements ModInitializer {
 
     public static final String CONFIG_FILE = "fastgrow.properties";
     public static final String CONFIG_KEY = "growth-multiplier";
+    public static final String EXTRA_TICKS_KEY = "extra-random-ticks";
+
     public static final float DEFAULT_MULTIPLIER = 1.5F;
     public static final float MIN_MULTIPLIER = 1.0F;
     public static final float MAX_MULTIPLIER = 100.0F;
+    public static final int DEFAULT_EXTRA_TICKS = 32;
+    public static final int MIN_EXTRA_TICKS = 0;
+    public static final int MAX_EXTRA_TICKS = 512;
 
     private static final long CONFIG_CHECK_INTERVAL_MS = 2000L;
 
@@ -31,6 +41,7 @@ public class FastGrow implements ModInitializer {
     private static long configLastModified = -1L;
     private static long lastConfigCheck;
     private static float multiplier = DEFAULT_MULTIPLIER;
+    private static int extraRandomTicks = DEFAULT_EXTRA_TICKS;
     private static boolean activeLogged;
 
     private static final ThreadLocal<Boolean> EXTRA_TICK = ThreadLocal.withInitial(() -> Boolean.FALSE);
@@ -43,7 +54,7 @@ public class FastGrow implements ModInitializer {
         }
         readConfig();
         rememberConfigTimestamp();
-        LOGGER.info("Fast Grow initialized: growth multiplier {}x (server-side only)", multiplier);
+        LOGGER.info("Fast Grow initialized: growth multiplier {}x, {} extra farm ticks (server-side only)", multiplier, extraRandomTicks);
         LOGGER.info("Fast Grow config: {} (changes apply live, no restart needed)", configPath);
     }
 
@@ -52,21 +63,32 @@ public class FastGrow implements ModInitializer {
      * (checked at most every 2 seconds), so edits apply without a restart.
      */
     public static float multiplier() {
-        long now = System.currentTimeMillis();
-        if (configPath != null && now - lastConfigCheck >= CONFIG_CHECK_INTERVAL_MS) {
-            lastConfigCheck = now;
-            try {
-                long modified = Files.getLastModifiedTime(configPath).toMillis();
-                if (modified != configLastModified) {
-                    readConfig();
-                    configLastModified = modified;
-                    LOGGER.info("Fast Grow config reloaded: growth multiplier {}x", multiplier);
-                }
-            } catch (IOException ignored) {
-                // Config temporarily unreadable (e.g. mid-save); keep the current value.
-            }
-        }
+        checkConfigForChanges();
         return multiplier;
+    }
+
+    /** Extra targeted growth attempts per farm section per tick. */
+    public static int extraRandomTicks() {
+        checkConfigForChanges();
+        return extraRandomTicks;
+    }
+
+    private static void checkConfigForChanges() {
+        long now = System.currentTimeMillis();
+        if (configPath == null || now - lastConfigCheck < CONFIG_CHECK_INTERVAL_MS) {
+            return;
+        }
+        lastConfigCheck = now;
+        try {
+            long modified = Files.getLastModifiedTime(configPath).toMillis();
+            if (modified != configLastModified) {
+                readConfig();
+                configLastModified = modified;
+                LOGGER.info("Fast Grow config reloaded: growth multiplier {}x, {} extra farm ticks", multiplier, extraRandomTicks);
+            }
+        } catch (IOException ignored) {
+            // Config temporarily unreadable (e.g. mid-save); keep the current values.
+        }
     }
 
     private static void readConfig() {
@@ -74,19 +96,22 @@ public class FastGrow implements ModInitializer {
         try (Reader reader = Files.newBufferedReader(configPath)) {
             properties.load(reader);
         } catch (IOException e) {
-            LOGGER.warn("Could not read config {}, keeping {}x", configPath, multiplier, e);
+            LOGGER.warn("Could not read config {}, keeping {}x / {} ticks", configPath, multiplier, extraRandomTicks, e);
             return;
         }
-        multiplier = clamp(parseMultiplier(properties.getProperty(CONFIG_KEY)));
+        multiplier = clamp(parseMultiplier(properties.getProperty(CONFIG_KEY)), MIN_MULTIPLIER, MAX_MULTIPLIER, DEFAULT_MULTIPLIER, CONFIG_KEY);
+        extraRandomTicks = (int) clamp(parseInt(properties.getProperty(EXTRA_TICKS_KEY)), MIN_EXTRA_TICKS, MAX_EXTRA_TICKS, DEFAULT_EXTRA_TICKS, EXTRA_TICKS_KEY);
     }
 
     private static void writeDefaultConfig() {
         Properties properties = new Properties();
         properties.setProperty(CONFIG_KEY, Float.toString(DEFAULT_MULTIPLIER));
+        properties.setProperty(EXTRA_TICKS_KEY, Integer.toString(DEFAULT_EXTRA_TICKS));
         try {
             Files.createDirectories(configPath.getParent());
             try (Writer writer = Files.newBufferedWriter(configPath)) {
-                properties.store(writer, "Fast Grow - " + CONFIG_KEY + ": how many times faster crops grow (1.0 = vanilla, default 1.5). Applies live.");
+                properties.store(writer, "Fast Grow - " + CONFIG_KEY + ": how many times faster plants grow (1.0 = vanilla, default 1.5). "
+                        + EXTRA_TICKS_KEY + ": extra targeted growth attempts in farm areas per tick (default 32, 0 disables). Applies live.");
             }
         } catch (IOException e) {
             LOGGER.warn("Could not write config {}", configPath, e);
@@ -113,11 +138,27 @@ public class FastGrow implements ModInitializer {
         }
     }
 
-    private static float clamp(float value) {
-        if (Float.isNaN(value)) {
-            return DEFAULT_MULTIPLIER;
+    private static int parseInt(String raw) {
+        if (raw == null) {
+            return DEFAULT_EXTRA_TICKS;
         }
-        return Math.max(MIN_MULTIPLIER, Math.min(MAX_MULTIPLIER, value));
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            LOGGER.warn("Invalid {} '{}', using {}", EXTRA_TICKS_KEY, raw, DEFAULT_EXTRA_TICKS);
+            return DEFAULT_EXTRA_TICKS;
+        }
+    }
+
+    private static float clamp(float value, float min, float max, float fallback, String key) {
+        if (Float.isNaN(value)) {
+            return fallback;
+        }
+        float clamped = Math.max(min, Math.min(max, value));
+        if (clamped != value) {
+            LOGGER.warn("{} {} is out of range, using {}", key, value, clamped);
+        }
+        return clamped;
     }
 
     public static boolean isExtraTick() {
@@ -153,5 +194,18 @@ public class FastGrow implements ModInitializer {
      */
     public static boolean isGrowable(BlockState state) {
         return state.getBlock() instanceof BonemealableBlock || state.getBlock() instanceof CactusBlock;
+    }
+
+    /**
+     * Farm plants that the targeted extra ticks focus on. Deliberately narrow:
+     * these are what players farm, and unlike kelp or bamboo they are not
+     * everywhere in the world, so the extra work stays small.
+     */
+    public static boolean isFarmPlant(BlockState state) {
+        return state.getBlock() instanceof CropBlock
+                || state.getBlock() instanceof StemBlock
+                || state.getBlock() instanceof NetherWartBlock
+                || state.getBlock() instanceof CocoaBlock
+                || state.getBlock() instanceof SweetBerryBushBlock;
     }
 }

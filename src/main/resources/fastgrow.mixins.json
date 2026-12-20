@@ -3,7 +3,8 @@
   "package": "com.fastgrow.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "BlockStateRandomTickMixin"
+    "BlockStateRandomTickMixin",
+    "ServerLevelTickChunkMixin"
   ],
   "injectors": {
     "defaultRequire": 1

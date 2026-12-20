@@ -24,6 +24,24 @@ jobs:
         with:
           gradle-version: '9.9.4'
 
+      - name: Inspect 26.1 random tick code (temporary)
+        run: |
+          gradle -q printMinecraftJar > mc-files.txt
+          MC_JAR=$(grep -m1 -i 'minecraft.*\.jar$' mc-files.txt | sed 's/MC_FILE=//')
+          echo "Using $MC_JAR"
+          echo "=== ServerLevel randomTick bytecode ==="
+          javap -p -c -cp "$MC_JAR" net.minecraft.server.level.ServerLevel > sl.txt
+          grep -n -i -B6 -A6 "randomTick" sl.txt | head -n 200 || echo "no randomTick in ServerLevel"
+          echo "=== classes mentioning randomTick ==="
+          TMP=$(mktemp -d)
+          cd "$TMP"
+          unzip -q "$MC_JAR" 'net/minecraft/*'
+          grep -rl "randomTick" --include='*.class' . | sed 's|^\./||; s|\.class$||; s|/|.|g' | sort | head -n 60
+          echo "=== CropBlock ==="
+          javap -p -cp "$MC_JAR" net.minecraft.world.level.block.CropBlock
+          echo "=== BlockStateBase randomTick ==="
+          javap -p -cp "$MC_JAR" 'net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase' | grep -i randomTick || echo "none"
+
       - name: Build mod jar
         run: gradle build --no-daemon
 
@@ -41,7 +59,7 @@ jobs:
           cd smoke
           echo "eula=true" > eula.txt
           curl -sSL -o fabric-server.jar "https://meta.fabricmc.net/v2/versions/loader/26.1/0.20.1/1.1.2/server/jar"
-          timeout 180 java -Xmx2G -jar fabric-server.jar nogui || true
+          ( sleep 45; echo "stop" ) | timeout 120 java -Xmx2G -jar fabric-server.jar nogui || true
           echo "--- server log highlights ---"
           grep -E "Fast Grow|Mixin|Done \(|ERROR" logs/latest.log || true
           grep -q "Fast Grow initialized" logs/latest.log

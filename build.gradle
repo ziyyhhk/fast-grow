@@ -44,7 +44,8 @@ jar {
 
 // Temporary helper: prints the Minecraft jar so CI can inspect class names.
 tasks.register('printMinecraftJar') {
+    def minecraftFiles = configurations.minecraft.files
     doLast {
-        configurations.minecraft.files.each { println "MC_FILE=" + it }
+        minecraftFiles.each { println "MC_FILE=" + it }
     }
 }

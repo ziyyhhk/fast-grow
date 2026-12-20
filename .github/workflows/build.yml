@@ -34,13 +34,13 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
 
-      - name: Server smoke test (Fabric 26.1.2)
+      - name: Server smoke test (Fabric 26.1)
         run: |
           mkdir -p smoke/mods
           find build/libs -name '*.jar' ! -name '*-sources.jar' -exec cp {} smoke/mods/ \;
           cd smoke
           echo "eula=true" > eula.txt
-          curl -sSL -o fabric-server.jar "https://meta.fabricmc.net/v2/versions/loader/26.1.2/0.20.1/1.1.2/server/jar"
+          curl -sSL -o fabric-server.jar "https://meta.fabricmc.net/v2/versions/loader/26.1/0.20.1/1.1.2/server/jar"
           timeout 180 java -Xmx2G -jar fabric-server.jar nogui || true
           echo "--- server log highlights ---"
           grep -E "Fast Grow|Mixin|Done \(|ERROR" logs/latest.log || true

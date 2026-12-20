@@ -23,7 +23,7 @@ The `.jar` is built on GitHub, never on your machine:
 
 ## Requirements
 
-- Minecraft **26.1.x** server
+- Minecraft **26.1** server (built against 26.1)
 - [Fabric Loader](https://fabricmc.net/use/) 0.20.1+
 - Java 25
 

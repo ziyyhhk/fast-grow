@@ -27,6 +27,7 @@ public class FastGrow implements ModInitializer {
     public static final String CONFIG_FILE = "fastgrow.properties";
     public static final String CONFIG_KEY = "growth-multiplier";
     public static final String EXTRA_TICKS_KEY = "extra-random-ticks";
+    public static final String PLAYER_RADIUS_KEY = "player-radius";
 
     public static final float DEFAULT_MULTIPLIER = 1.5F;
     public static final float MIN_MULTIPLIER = 1.0F;
@@ -34,6 +35,9 @@ public class FastGrow implements ModInitializer {
     public static final int DEFAULT_EXTRA_TICKS = 32;
     public static final int MIN_EXTRA_TICKS = 0;
     public static final int MAX_EXTRA_TICKS = 512;
+    public static final int DEFAULT_PLAYER_RADIUS = 128;
+    public static final int MIN_PLAYER_RADIUS = 0;
+    public static final int MAX_PLAYER_RADIUS = 1024;
 
     private static final long CONFIG_CHECK_INTERVAL_MS = 2000L;
 
@@ -42,6 +46,7 @@ public class FastGrow implements ModInitializer {
     private static long lastConfigCheck;
     private static float multiplier = DEFAULT_MULTIPLIER;
     private static int extraRandomTicks = DEFAULT_EXTRA_TICKS;
+    private static int playerRadius = DEFAULT_PLAYER_RADIUS;
     private static boolean activeLogged;
 
     private static final ThreadLocal<Boolean> EXTRA_TICK = ThreadLocal.withInitial(() -> Boolean.FALSE);
@@ -54,7 +59,7 @@ public class FastGrow implements ModInitializer {
         }
         readConfig();
         rememberConfigTimestamp();
-        LOGGER.info("Fast Grow initialized: growth multiplier {}x, {} extra farm ticks (server-side only)", multiplier, extraRandomTicks);
+        LOGGER.info("Fast Grow initialized: growth multiplier {}x, {} extra farm ticks, player radius {} (server-side only)", multiplier, extraRandomTicks, playerRadius);
         LOGGER.info("Fast Grow config: {} (changes apply live, no restart needed)", configPath);
     }
 
@@ -73,6 +78,12 @@ public class FastGrow implements ModInitializer {
         return extraRandomTicks;
     }
 
+    /** Blocks around a player where targeted growth runs. 0 = everywhere. */
+    public static int playerRadius() {
+        checkConfigForChanges();
+        return playerRadius;
+    }
+
     private static void checkConfigForChanges() {
         long now = System.currentTimeMillis();
         if (configPath == null || now - lastConfigCheck < CONFIG_CHECK_INTERVAL_MS) {
@@ -84,7 +95,7 @@ public class FastGrow implements ModInitializer {
             if (modified != configLastModified) {
                 readConfig();
                 configLastModified = modified;
-                LOGGER.info("Fast Grow config reloaded: growth multiplier {}x, {} extra farm ticks", multiplier, extraRandomTicks);
+                LOGGER.info("Fast Grow config reloaded: growth multiplier {}x, {} extra farm ticks, player radius {}", multiplier, extraRandomTicks, playerRadius);
             }
         } catch (IOException ignored) {
             // Config temporarily unreadable (e.g. mid-save); keep the current values.
@@ -100,18 +111,21 @@ public class FastGrow implements ModInitializer {
             return;
         }
         multiplier = clamp(parseMultiplier(properties.getProperty(CONFIG_KEY)), MIN_MULTIPLIER, MAX_MULTIPLIER, DEFAULT_MULTIPLIER, CONFIG_KEY);
-        extraRandomTicks = (int) clamp(parseInt(properties.getProperty(EXTRA_TICKS_KEY)), MIN_EXTRA_TICKS, MAX_EXTRA_TICKS, DEFAULT_EXTRA_TICKS, EXTRA_TICKS_KEY);
+        extraRandomTicks = (int) clamp(parseInt(properties.getProperty(EXTRA_TICKS_KEY), DEFAULT_EXTRA_TICKS), MIN_EXTRA_TICKS, MAX_EXTRA_TICKS, DEFAULT_EXTRA_TICKS, EXTRA_TICKS_KEY);
+        playerRadius = (int) clamp(parseInt(properties.getProperty(PLAYER_RADIUS_KEY), DEFAULT_PLAYER_RADIUS), MIN_PLAYER_RADIUS, MAX_PLAYER_RADIUS, DEFAULT_PLAYER_RADIUS, PLAYER_RADIUS_KEY);
     }
 
     private static void writeDefaultConfig() {
         Properties properties = new Properties();
         properties.setProperty(CONFIG_KEY, Float.toString(DEFAULT_MULTIPLIER));
         properties.setProperty(EXTRA_TICKS_KEY, Integer.toString(DEFAULT_EXTRA_TICKS));
+        properties.setProperty(PLAYER_RADIUS_KEY, Integer.toString(DEFAULT_PLAYER_RADIUS));
         try {
             Files.createDirectories(configPath.getParent());
             try (Writer writer = Files.newBufferedWriter(configPath)) {
                 properties.store(writer, "Fast Grow - " + CONFIG_KEY + ": how many times faster plants grow (1.0 = vanilla, default 1.5). "
-                        + EXTRA_TICKS_KEY + ": extra targeted growth attempts in farm areas per tick (default 32, 0 disables). Applies live.");
+                        + EXTRA_TICKS_KEY + ": extra targeted growth attempts in farm areas per tick (default 32, 0 disables). "
+                        + PLAYER_RADIUS_KEY + ": only do that within this many blocks of a player (default 128, 0 = everywhere). Applies live.");
             }
         } catch (IOException e) {
             LOGGER.warn("Could not write config {}", configPath, e);
@@ -138,15 +152,15 @@ public class FastGrow implements ModInitializer {
         }
     }
 
-    private static int parseInt(String raw) {
+    private static int parseInt(String raw, int fallback) {
         if (raw == null) {
-            return DEFAULT_EXTRA_TICKS;
+            return fallback;
         }
         try {
             return Integer.parseInt(raw.trim());
         } catch (NumberFormatException e) {
-            LOGGER.warn("Invalid {} '{}', using {}", EXTRA_TICKS_KEY, raw, DEFAULT_EXTRA_TICKS);
-            return DEFAULT_EXTRA_TICKS;
+            LOGGER.warn("Invalid value '{}', using {}", raw, fallback);
+            return fallback;
         }
     }
 
@@ -208,4 +222,7 @@ public class FastGrow implements ModInitializer {
                 || state.getBlock() instanceof CocoaBlock
                 || state.getBlock() instanceof SweetBerryBushBlock;
     }
+
+    /** Cached method reference so palette checks don't allocate a lambda per call. */
+    public static final java.util.function.Predicate<BlockState> FARM_PLANT = FastGrow::isFarmPlant;
 }

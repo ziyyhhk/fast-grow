@@ -19,7 +19,11 @@ growable plants grow **1.5x faster**.
   ```
 
   Changes apply live within a few seconds, no restart needed. Values are
-  clamped to 1.0 - 100.0.
+  clamped: multiplier 1.0 - 100.0, extra ticks 0 - 512, radius 0 - 1024.
+- `extra-random-ticks` (default 32): extra growth attempts per farm section
+  per tick, so growth doesn't wait for rare vanilla random ticks.
+- `player-radius` (default 128): targeted growth only runs within this many
+  blocks of a player. 0 = everywhere. When nobody is online it runs everywhere.
 - Check the server log on startup:
   - `Fast Grow initialized: growth multiplier ...`
   - `Fast Grow config: <path>` - edit exactly that file

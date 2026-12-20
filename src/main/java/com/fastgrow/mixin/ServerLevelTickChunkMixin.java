@@ -3,6 +3,7 @@ package com.fastgrow.mixin;
 import com.fastgrow.FastGrow;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -18,8 +19,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * random tick happens to land on a crop, which is rare (about once a minute
  * per crop), so the multiplier feels like it has a cooldown.
  *
- * Cost is tiny: a palette check per section, and a few block lookups only in
- * sections that actually contain crops.
+ * Optimized: early exits, a palette check per section, direct section block
+ * access, and no allocations until a farm plant is actually found. Only runs
+ * near players (configurable), and everywhere when nobody is online.
  */
 @Mixin(ServerLevel.class)
 public abstract class ServerLevelTickChunkMixin {
@@ -34,25 +36,50 @@ public abstract class ServerLevelTickChunkMixin {
             return;
         }
         ServerLevel level = (ServerLevel) (Object) this;
-        RandomSource random = level.getRandom();
-        LevelChunkSection[] sections = chunk.getSections();
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
+        if (!hasPlayerNear(level, minX + 8, minZ + 8)) {
+            return;
+        }
+        LevelChunkSection[] sections = chunk.getSections();
+        RandomSource random = level.getRandom();
         for (int index = 0; index < sections.length; index++) {
             LevelChunkSection section = sections[index];
-            if (section == null || section.hasOnlyAir() || !section.maybeHas(FastGrow::isFarmPlant)) {
+            if (section == null || section.hasOnlyAir() || !section.maybeHas(FastGrow.FARM_PLANT)) {
                 continue;
             }
             int minY = chunk.getSectionYFromSectionIndex(index) << 4;
             for (int i = 0; i < picks; i++) {
-                BlockPos pos = new BlockPos(minX + random.nextInt(16), minY + random.nextInt(16), minZ + random.nextInt(16));
-                BlockState state = chunk.getBlockState(pos);
+                int x = random.nextInt(16);
+                int y = random.nextInt(16);
+                int z = random.nextInt(16);
+                BlockState state = section.getBlockState(x, y, z);
                 if (!FastGrow.isFarmPlant(state)) {
                     continue;
                 }
                 // Not guarded: the BlockState mixin adds the configured multiplier on top.
-                state.randomTick(level, pos, random);
+                state.randomTick(level, new BlockPos(minX + x, minY + y, minZ + z), random);
             }
         }
+    }
+
+    private static boolean hasPlayerNear(ServerLevel level, double x, double z) {
+        int radius = FastGrow.playerRadius();
+        if (radius <= 0) {
+            return true;
+        }
+        java.util.List<ServerPlayer> players = level.players();
+        if (players.isEmpty()) {
+            return true;
+        }
+        double radiusSq = (double) radius * radius;
+        for (ServerPlayer player : players) {
+            double dx = player.getX() - x;
+            double dz = player.getZ() - z;
+            if (dx * dx + dz * dz <= radiusSq) {
+                return true;
+            }
+        }
+        return false;
     }
 }

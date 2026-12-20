@@ -31,11 +31,11 @@ jobs:
           echo "=== LevelChunk ==="
           javap -p -cp "$MC_JAR" net.minecraft.world.level.chunk.LevelChunk | grep -E "getSections|getSectionY|getBlockState|getPos|getMinSection" || true
           echo "=== LevelChunkSection ==="
-          javap -p -cp "$MC_JAR" net.minecraft.world.level.chunk.LevelChunkSection | grep -E "maybeHas|hasOnlyAir|getStates" || true
+          javap -p -cp "$MC_JAR" net.minecraft.world.level.chunk.LevelChunkSection | grep -E "maybeHas|hasOnlyAir|getStates|getBlockState" || true
           echo "=== ChunkPos ==="
           javap -p -cp "$MC_JAR" net.minecraft.world.level.ChunkPos | grep -E "getMinBlock|getMin" || true
           echo "=== ServerLevel ==="
-          javap -p -cp "$MC_JAR" net.minecraft.server.level.ServerLevel | grep -E "tickChunk" || true
+          javap -p -cp "$MC_JAR" net.minecraft.server.level.ServerLevel | grep -E "tickChunk|players" || true
           echo "=== Level random ==="
           javap -p -cp "$MC_JAR" net.minecraft.world.level.Level | grep -iE "random" || true
 
